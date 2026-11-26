@@ -22,14 +22,37 @@ import AdminManager from './pages/AdminManager.jsx';
 import LandingPage from './pages/LandingPage.jsx';
 import ShortLinkRedirect from './pages/ShortLinkRedirect.jsx';
 
+const SIDEBAR_STORAGE_KEY = 'smsmax_sidebar_collapsed';
+
+function readSidebarPreference() {
+  try {
+    return localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 /** Layout autenticado: Sidebar + Navbar + conteúdo. */
 function ProtectedLayout() {
   const { session, loading, tenant, isMaster, signOut } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(readSidebarPreference);
   const { pathname } = useLocation();
 
   // Fecha a gaveta ao navegar para outra página
   useEffect(() => { setIsMobileMenuOpen(false); }, [pathname]);
+
+  const toggleSidebar = () => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+      } catch {
+        // Ignora caso localStorage esteja indisponível
+      }
+      return next;
+    });
+  };
 
   if (loading) return <div className="p-10 text-slate-400">Carregando...</div>;
   if (!session) return <Navigate to="/login" replace />;
@@ -55,9 +78,17 @@ function ProtectedLayout() {
 
   return (
     <div className="flex min-h-screen">
-      <Sidebar mobileOpen={isMobileMenuOpen} onClose={() => setIsMobileMenuOpen(false)} />
+      <Sidebar
+        mobileOpen={isMobileMenuOpen}
+        collapsed={isSidebarCollapsed}
+        onClose={() => setIsMobileMenuOpen(false)}
+      />
       <div className="flex-1 flex flex-col min-w-0">
-        <Navbar onMenuClick={() => setIsMobileMenuOpen(true)} />
+        <Navbar
+          onMenuClick={() => setIsMobileMenuOpen(true)}
+          sidebarCollapsed={isSidebarCollapsed}
+          onToggleSidebar={toggleSidebar}
+        />
         <main className="flex-1 p-6 overflow-y-auto"><Outlet /></main>
       </div>
     </div>

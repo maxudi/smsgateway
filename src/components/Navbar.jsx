@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Crown, ArrowUp, ArrowDown, ShieldCheck, Menu } from 'lucide-react';
+import { Crown, ArrowUp, ArrowDown, ShieldCheck, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 
-export default function Navbar({ onMenuClick }) {
+export default function Navbar({ onMenuClick, sidebarCollapsed = false, onToggleSidebar }) {
   const { profile, plan, user, isMaster } = useAuth();
   const { lang, setLang, t } = useLanguage();
   const [month, setMonth] = useState({ sent: 0, received: 0 });
@@ -30,6 +30,9 @@ export default function Navbar({ onMenuClick }) {
   // Cor da barra muda conforme o consumo se aproxima do limite
   const barColor = pct >= 90 ? 'bg-danger' : pct >= 70 ? 'bg-yellow-400' : 'bg-success';
   const numLocale = lang === 'pt' ? 'pt-BR' : 'en-US';
+  const toggleLabel = sidebarCollapsed
+    ? (lang === 'pt' ? 'Expandir menu lateral' : 'Expand sidebar')
+    : (lang === 'pt' ? 'Recolher menu lateral' : 'Collapse sidebar');
 
   return (
     <header className="h-16 shrink-0 flex items-center justify-between gap-4 px-6 bg-surface/60 border-b border-white/5">
@@ -38,6 +41,17 @@ export default function Navbar({ onMenuClick }) {
           className="md:hidden rounded-lg p-2 text-slate-300 hover:bg-white/5">
           <Menu size={22} />
         </button>
+        {onToggleSidebar && (
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            aria-label={toggleLabel}
+            title={toggleLabel}
+            className="hidden md:inline-flex rounded-lg p-2 text-slate-400 hover:text-white hover:bg-white/5 transition"
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          </button>
+        )}
         <div className="text-sm text-slate-400 truncate">{profile?.name || user?.email}</div>
       </div>
 

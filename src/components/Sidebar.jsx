@@ -3,7 +3,7 @@ import { LayoutDashboard, Key, Smartphone, Users, Send, ListChecks, CreditCard, 
 import { useAuth } from '../context/AuthContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 
-export default function Sidebar({ mobileOpen = false, onClose }) {
+export default function Sidebar({ mobileOpen = false, collapsed = false, onClose }) {
   const { signOut, isMaster } = useAuth();
   const { t } = useLanguage();
 
@@ -25,10 +25,14 @@ export default function Sidebar({ mobileOpen = false, onClose }) {
   return (
     <>
     {mobileOpen && <div className="fixed inset-0 z-30 bg-black/60 md:hidden" onClick={onClose} aria-hidden="true" />}
-    <aside className={`${mobileOpen ? 'fixed inset-y-0 left-0 z-40 flex shadow-2xl' : 'hidden'} md:static md:z-auto md:flex md:shadow-none w-60 shrink-0 flex-col bg-surface border-r border-white/5`}>
-      <div className="flex items-center gap-2.5 px-5 py-5">
+    <aside
+      className={`${mobileOpen ? 'fixed inset-y-0 left-0 z-40 flex shadow-2xl' : 'hidden'} md:static md:z-auto md:flex md:shadow-none w-60 ${collapsed ? 'md:w-20' : 'md:w-60'} shrink-0 flex-col bg-surface border-r border-white/5 transition-all duration-300`}
+    >
+      <div className={`flex items-center gap-2.5 px-5 py-5 ${collapsed ? 'md:justify-center md:px-2' : ''}`}>
         <img src="/logo-icon.png" alt="Max Netminas" className="h-9 w-9 object-contain shrink-0" />
-        <span className="text-lg font-bold text-white">Max <span className="text-accent">Netminas</span></span>
+        <span className={`text-lg font-bold text-white whitespace-nowrap ${collapsed ? 'md:hidden' : ''}`}>
+          Max <span className="text-accent">Netminas</span>
+        </span>
       </div>
 
       <nav className="flex-1 px-3 space-y-1">
@@ -38,19 +42,33 @@ export default function Sidebar({ mobileOpen = false, onClose }) {
             to={to}
             end={end}
             onClick={onClose}
+            title={collapsed ? label : undefined}
+            aria-label={label}
             className={({ isActive }) =>
               `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${
+                collapsed ? 'md:justify-center md:px-2' : ''
+              } ${
                 isActive ? 'bg-accent/15 text-accent' : 'text-slate-300 hover:bg-white/5'
               }`
             }
           >
-            <Icon size={18} /> {label}
+            <Icon size={18} className="shrink-0" />
+            <span className={`truncate ${collapsed ? 'md:hidden' : ''}`}>{label}</span>
           </NavLink>
         ))}
       </nav>
 
-      <button onClick={signOut} className="m-3 flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-400 hover:bg-white/5">
-        <LogOut size={18} /> {t('nav.signOut')}
+      <button
+        type="button"
+        onClick={signOut}
+        title={collapsed ? t('nav.signOut') : undefined}
+        aria-label={t('nav.signOut')}
+        className={`m-3 flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-400 hover:bg-white/5 transition ${
+          collapsed ? 'md:justify-center md:px-2' : ''
+        }`}
+      >
+        <LogOut size={18} className="shrink-0" />
+        <span className={collapsed ? 'md:hidden' : ''}>{t('nav.signOut')}</span>
       </button>
     </aside>
     </>
