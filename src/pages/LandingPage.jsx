@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Smartphone, Cpu, ShieldCheck, Webhook, Layers, ArrowRight, Download,
@@ -447,9 +447,11 @@ export default function LandingPage() {
   const formatBrl = (p) =>
     Number(p.price_brl ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-  // Estado do formulário de Login / Cadastro rápido no Hero
+  // Estado do formulário de Login / Cadastro rápido no Hero e no Modal
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup' | 'forgot'
   const [loginMethod, setLoginMethod] = useState('password'); // 'password' | 'magic'
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const modalEmailRef = useRef(null);
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
@@ -471,12 +473,32 @@ export default function LandingPage() {
       });
   }, []);
 
-  const scrollToAuth = (mode) => {
+  useEffect(() => {
+    if (!authModalOpen) return undefined;
+
+    const focusTimer = setTimeout(() => {
+      modalEmailRef.current?.focus();
+    }, 20);
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !showTermsModal) {
+        setAuthModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [authModalOpen, showTermsModal]);
+
+  const openAuthModal = (mode) => {
     setAuthMode(mode);
+    if (mode === 'login') setLoginMethod('password');
     setAuthError('');
     setAuthNotice('');
-    const el = document.getElementById('acesso-conta');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setAuthModalOpen(true);
   };
 
   const handleAuthSubmit = async (e) => {
@@ -624,6 +646,235 @@ export default function LandingPage() {
 
   const solIcons = [Cpu, Workflow, Users, Layers, Gauge, BellRing];
 
+  const renderAuthCard = ({ isModal = false } = {}) => (
+    <div className="card relative border border-white/10 bg-surface/95 p-6 shadow-2xl shadow-black/50 backdrop-blur">
+      {isModal && (
+        <button
+          type="button"
+          onClick={() => setAuthModalOpen(false)}
+          aria-label={isEn ? 'Close' : 'Fechar'}
+          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+        >
+          <X size={18} />
+        </button>
+      )}
+
+      <div className="flex flex-col items-center justify-center gap-1.5 pb-4 border-b border-white/10">
+        <img
+          src="/logo-icon.png"
+          alt="Max Netminas"
+          className="h-14 w-auto object-contain drop-shadow-[0_4px_16px_rgba(34,211,238,0.25)]"
+        />
+        <div className="text-xl font-extrabold tracking-tight text-white">
+          Max <span className="text-accent font-semibold">Netminas</span>
+        </div>
+        <p className="text-xs text-slate-400">
+          {session ? c.authCardSubtitleLogged : c.authCardSubtitleGuest}
+        </p>
+      </div>
+
+      {session ? (
+        <div className="space-y-4 pt-5 text-center">
+          <div className="rounded-xl border border-success/30 bg-success/10 p-4 text-xs text-slate-200">
+            {c.authLoggedBox}
+          </div>
+          <Link to="/dashboard" className="btn-primary w-full py-3">
+            {c.authLoggedBtn} <ArrowRight size={16} />
+          </Link>
+        </div>
+      ) : (
+        <>
+          <div className="mt-4 grid grid-cols-2 rounded-xl bg-bg p-1 border border-white/5 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => { setAuthMode('login'); setAuthError(''); setAuthNotice(''); }}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition ${
+                authMode === 'login' ? 'bg-accent text-bg shadow' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <LogIn size={14} /> {c.tabLogin}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setAuthMode('signup'); setAuthError(''); setAuthNotice(''); }}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition ${
+                authMode === 'signup' ? 'bg-accent text-bg shadow' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <UserPlus size={14} /> {c.tabSignup}
+            </button>
+          </div>
+
+          {authMode === 'login' && (
+            <div className="mt-3 grid grid-cols-2 rounded-lg bg-bg/70 p-0.5 border border-white/5 text-[11px] font-medium">
+              <button
+                type="button"
+                onClick={() => { setLoginMethod('password'); setAuthError(''); setAuthNotice(''); }}
+                className={`rounded-md py-1 transition ${
+                  loginMethod === 'password' ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {c.loginMethodPassword}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setLoginMethod('magic'); setAuthError(''); setAuthNotice(''); }}
+                className={`flex items-center justify-center gap-1 rounded-md py-1 transition ${
+                  loginMethod === 'magic' ? 'bg-accent/20 text-accent' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Sparkles size={11} /> {c.loginMethodMagic}
+              </button>
+            </div>
+          )}
+
+          <form onSubmit={handleAuthSubmit} className="mt-4 space-y-3.5">
+            {authMode === 'login' && loginMethod === 'magic' && (
+              <p className="text-xs text-slate-400">{c.magicLinkSubtitle}</p>
+            )}
+            {authMode === 'signup' && (
+              <div>
+                <label className="label">{c.nameLabel}</label>
+                <input
+                  className="input"
+                  required
+                  placeholder={c.namePlaceholder}
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="label">{c.emailLabel}</label>
+              <input
+                ref={isModal ? modalEmailRef : undefined}
+                type="email"
+                className="input"
+                required
+                placeholder={c.emailPlaceholder}
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
+            </div>
+
+            {authMode === 'forgot' ? (
+              <p className="text-xs text-slate-400">{c.forgotSubtitle}</p>
+            ) : authMode === 'login' && loginMethod === 'magic' ? null : (
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="label mb-0">{c.passwordLabel}</label>
+                  {authMode === 'login' && (
+                    <button
+                      type="button"
+                      onClick={() => { setAuthMode('forgot'); setAuthError(''); setAuthNotice(''); }}
+                      className="text-xs text-accent hover:underline"
+                    >
+                      {c.forgotPassword}
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="password"
+                  minLength={6}
+                  className="input"
+                  required
+                  placeholder={c.passwordPlaceholder}
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                />
+              </div>
+            )}
+
+            {authMode === 'signup' && (
+              <div className="rounded-lg border border-white/10 bg-bg/60 p-3 text-xs text-slate-300">
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 rounded accent-accent shrink-0"
+                    checked={acceptedTerms}
+                    onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  />
+                  <span className="leading-relaxed">
+                    {c.termsPrefix}{' '}
+                    <button
+                      type="button"
+                      onClick={() => { setTermsModalTab('terms'); setShowTermsModal(true); }}
+                      className="text-accent underline hover:text-accent/80 font-medium"
+                    >
+                      {c.termsLink1}
+                    </button>{' '}
+                    {c.termsAnd}{' '}
+                    <button
+                      type="button"
+                      onClick={() => { setTermsModalTab('antispam'); setShowTermsModal(true); }}
+                      className="text-accent underline hover:text-accent/80 font-medium"
+                    >
+                      {c.termsLink2}
+                    </button>.
+                  </span>
+                </label>
+              </div>
+            )}
+
+            {authError && (
+              <div className="rounded-lg border border-danger/30 bg-danger/10 p-2.5 text-xs text-danger">
+                {authError}
+              </div>
+            )}
+
+            {authNotice && (
+              <div className="rounded-lg border border-success/30 bg-success/10 p-2.5 text-xs text-success">
+                {authNotice}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={authBusy || (authMode === 'signup' && !acceptedTerms)}
+              className="btn-primary w-full py-2.5 text-sm shadow-lg shadow-accent/15"
+            >
+              {authBusy
+                ? c.submitBusy
+                : authMode === 'forgot'
+                ? c.submitForgot
+                : authMode === 'login' && loginMethod === 'magic'
+                ? c.submitMagic
+                : authMode === 'login'
+                ? c.submitLogin
+                : c.submitSignup}
+            </button>
+
+            {authMode === 'forgot' && (
+              <button
+                type="button"
+                onClick={() => { setAuthMode('login'); setAuthError(''); setAuthNotice(''); }}
+                className="w-full text-center text-xs text-slate-400 hover:text-accent transition"
+              >
+                {c.backToLogin}
+              </button>
+            )}
+          </form>
+
+          <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3 text-[11px] text-slate-400">
+            <span className="flex items-center gap-1">
+              <Lock size={12} className="text-accent" /> {c.encryptedBadge}
+            </span>
+            <a
+              href={APK_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              download="smsmax-gateway.apk"
+              className="text-emerald-400 hover:underline font-medium flex items-center gap-1"
+            >
+              <Download size={12} /> {c.ctaApk}
+            </a>
+          </div>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-bg text-slate-200 selection:bg-accent/30 selection:text-white">
       {/* 1. STICKY TOP NAVBAR (Global Language Switcher + Standard Auth CTAs) */}
@@ -690,14 +941,14 @@ export default function LandingPage() {
               <>
                 <button
                   type="button"
-                  onClick={() => scrollToAuth('login')}
+                  onClick={() => openAuthModal('login')}
                   className="btn-ghost text-xs px-3 py-2 border border-white/10"
                 >
                   <LogIn size={14} className="text-accent" /> <span className="hidden sm:inline">{c.signIn}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => scrollToAuth('signup')}
+                  onClick={() => openAuthModal('signup')}
                   className="btn-primary text-xs px-3.5 py-2 shadow-lg shadow-accent/15"
                 >
                   <UserPlus size={14} /> <span className="hidden sm:inline">{c.signUpFree}</span>
@@ -762,7 +1013,7 @@ export default function LandingPage() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => scrollToAuth('signup')}
+                    onClick={() => openAuthModal('signup')}
                     className="btn-primary px-6 py-3 text-sm shadow-xl shadow-accent/20"
                   >
                     {c.ctaPrimary} <ArrowRight size={16} />
@@ -799,220 +1050,7 @@ export default function LandingPage() {
 
             {/* Right Column: Sign In / Create Account Card */}
             <div id="acesso-conta" className="lg:col-span-5">
-              <div className="card relative border border-white/10 bg-surface/95 p-6 shadow-2xl shadow-black/50 backdrop-blur">
-                <div className="flex flex-col items-center justify-center gap-1.5 pb-4 border-b border-white/10">
-                  <img
-                    src="/logo-icon.png"
-                    alt="Max Netminas"
-                    className="h-14 w-auto object-contain drop-shadow-[0_4px_16px_rgba(34,211,238,0.25)]"
-                  />
-                  <div className="text-xl font-extrabold tracking-tight text-white">
-                    Max <span className="text-accent font-semibold">Netminas</span>
-                  </div>
-                  <p className="text-xs text-slate-400">
-                    {session ? c.authCardSubtitleLogged : c.authCardSubtitleGuest}
-                  </p>
-                </div>
-
-                {session ? (
-                  <div className="space-y-4 pt-5 text-center">
-                    <div className="rounded-xl border border-success/30 bg-success/10 p-4 text-xs text-slate-200">
-                      {c.authLoggedBox}
-                    </div>
-                    <Link to="/dashboard" className="btn-primary w-full py-3">
-                      {c.authLoggedBtn} <ArrowRight size={16} />
-                    </Link>
-                  </div>
-                ) : (
-                  <>
-                    <div className="mt-4 grid grid-cols-2 rounded-xl bg-bg p-1 border border-white/5 text-xs font-semibold">
-                      <button
-                        type="button"
-                        onClick={() => { setAuthMode('login'); setAuthError(''); setAuthNotice(''); }}
-                        className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition ${
-                          authMode === 'login' ? 'bg-accent text-bg shadow' : 'text-slate-400 hover:text-white'
-                        }`}
-                      >
-                        <LogIn size={14} /> {c.tabLogin}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { setAuthMode('signup'); setAuthError(''); setAuthNotice(''); }}
-                        className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition ${
-                          authMode === 'signup' ? 'bg-accent text-bg shadow' : 'text-slate-400 hover:text-white'
-                        }`}
-                      >
-                        <UserPlus size={14} /> {c.tabSignup}
-                      </button>
-                    </div>
-
-                    {authMode === 'login' && (
-                      <div className="mt-3 grid grid-cols-2 rounded-lg bg-bg/70 p-0.5 border border-white/5 text-[11px] font-medium">
-                        <button
-                          type="button"
-                          onClick={() => { setLoginMethod('password'); setAuthError(''); setAuthNotice(''); }}
-                          className={`rounded-md py-1 transition ${
-                            loginMethod === 'password' ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-white'
-                          }`}
-                        >
-                          {c.loginMethodPassword}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => { setLoginMethod('magic'); setAuthError(''); setAuthNotice(''); }}
-                          className={`flex items-center justify-center gap-1 rounded-md py-1 transition ${
-                            loginMethod === 'magic' ? 'bg-accent/20 text-accent' : 'text-slate-400 hover:text-white'
-                          }`}
-                        >
-                          <Sparkles size={11} /> {c.loginMethodMagic}
-                        </button>
-                      </div>
-                    )}
-
-                    <form onSubmit={handleAuthSubmit} className="mt-4 space-y-3.5">
-                      {authMode === 'login' && loginMethod === 'magic' && (
-                        <p className="text-xs text-slate-400">{c.magicLinkSubtitle}</p>
-                      )}
-                      {authMode === 'signup' && (
-                        <div>
-                          <label className="label">{c.nameLabel}</label>
-                          <input
-                            className="input"
-                            required
-                            placeholder={c.namePlaceholder}
-                            value={form.name}
-                            onChange={(e) => setForm({ ...form, name: e.target.value })}
-                          />
-                        </div>
-                      )}
-
-                      <div>
-                        <label className="label">{c.emailLabel}</label>
-                        <input
-                          type="email"
-                          className="input"
-                          required
-                          placeholder={c.emailPlaceholder}
-                          value={form.email}
-                          onChange={(e) => setForm({ ...form, email: e.target.value })}
-                        />
-                      </div>
-
-                      {authMode === 'forgot' ? (
-                        <p className="text-xs text-slate-400">{c.forgotSubtitle}</p>
-                      ) : authMode === 'login' && loginMethod === 'magic' ? null : (
-                        <div>
-                          <div className="flex items-center justify-between mb-1">
-                            <label className="label mb-0">{c.passwordLabel}</label>
-                            {authMode === 'login' && (
-                              <button
-                                type="button"
-                                onClick={() => { setAuthMode('forgot'); setAuthError(''); setAuthNotice(''); }}
-                                className="text-xs text-accent hover:underline"
-                              >
-                                {c.forgotPassword}
-                              </button>
-                            )}
-                          </div>
-                          <input
-                            type="password"
-                            minLength={6}
-                            className="input"
-                            required
-                            placeholder={c.passwordPlaceholder}
-                            value={form.password}
-                            onChange={(e) => setForm({ ...form, password: e.target.value })}
-                          />
-                        </div>
-                      )}
-
-                      {authMode === 'signup' && (
-                        <div className="rounded-lg border border-white/10 bg-bg/60 p-3 text-xs text-slate-300">
-                          <label className="flex items-start gap-2.5 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              className="mt-0.5 h-4 w-4 rounded accent-accent shrink-0"
-                              checked={acceptedTerms}
-                              onChange={(e) => setAcceptedTerms(e.target.checked)}
-                            />
-                            <span className="leading-relaxed">
-                              {c.termsPrefix}{' '}
-                              <button
-                                type="button"
-                                onClick={() => { setTermsModalTab('terms'); setShowTermsModal(true); }}
-                                className="text-accent underline hover:text-accent/80 font-medium"
-                              >
-                                {c.termsLink1}
-                              </button>{' '}
-                              {c.termsAnd}{' '}
-                              <button
-                                type="button"
-                                onClick={() => { setTermsModalTab('antispam'); setShowTermsModal(true); }}
-                                className="text-accent underline hover:text-accent/80 font-medium"
-                              >
-                                {c.termsLink2}
-                              </button>.
-                            </span>
-                          </label>
-                        </div>
-                      )}
-
-                      {authError && (
-                        <div className="rounded-lg border border-danger/30 bg-danger/10 p-2.5 text-xs text-danger">
-                          {authError}
-                        </div>
-                      )}
-
-                      {authNotice && (
-                        <div className="rounded-lg border border-success/30 bg-success/10 p-2.5 text-xs text-success">
-                          {authNotice}
-                        </div>
-                      )}
-
-                      <button
-                        type="submit"
-                        disabled={authBusy || (authMode === 'signup' && !acceptedTerms)}
-                        className="btn-primary w-full py-2.5 text-sm shadow-lg shadow-accent/15"
-                      >
-                        {authBusy
-                          ? c.submitBusy
-                          : authMode === 'forgot'
-                          ? c.submitForgot
-                          : authMode === 'login' && loginMethod === 'magic'
-                          ? c.submitMagic
-                          : authMode === 'login'
-                          ? c.submitLogin
-                          : c.submitSignup}
-                      </button>
-
-                      {authMode === 'forgot' && (
-                        <button
-                          type="button"
-                          onClick={() => { setAuthMode('login'); setAuthError(''); setAuthNotice(''); }}
-                          className="w-full text-center text-xs text-slate-400 hover:text-accent transition"
-                        >
-                          {c.backToLogin}
-                        </button>
-                      )}
-                    </form>
-
-                    <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3 text-[11px] text-slate-400">
-                      <span className="flex items-center gap-1">
-                        <Lock size={12} className="text-accent" /> {c.encryptedBadge}
-                      </span>
-                      <a
-                        href={APK_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        download="smsmax-gateway.apk"
-                        className="text-emerald-400 hover:underline font-medium flex items-center gap-1"
-                      >
-                        <Download size={12} /> {c.ctaApk}
-                      </a>
-                    </div>
-                  </>
-                )}
-              </div>
+              {renderAuthCard()}
             </div>
           </div>
         </div>
@@ -1283,7 +1321,7 @@ export default function LandingPage() {
 
                   <button
                     type="button"
-                    onClick={() => (session ? navigate('/planos') : scrollToAuth('signup'))}
+                    onClick={() => (session ? navigate('/planos') : openAuthModal('signup'))}
                     className={`mt-6 w-full ${popular || !free ? 'btn-primary' : 'btn-ghost border border-white/10'}`}
                   >
                     {free ? c.planBtnFree : c.planBtnPaid}
@@ -1326,13 +1364,27 @@ export default function LandingPage() {
             </a>
             <Link to="/termos" className="hover:text-white transition">{c.footerTerms}</Link>
             {!session && (
-              <button type="button" onClick={() => scrollToAuth('login')} className="text-accent hover:underline font-semibold">
+              <button type="button" onClick={() => openAuthModal('login')} className="text-accent hover:underline font-semibold">
                 {c.footerLogin}
               </button>
             )}
           </div>
         </div>
       </footer>
+
+      {/* Centered Auth Modal */}
+      {authModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[45] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto"
+          onClick={() => setAuthModalOpen(false)}
+        >
+          <div className="w-full max-w-md my-auto" onClick={(e) => e.stopPropagation()}>
+            {renderAuthCard({ isModal: true })}
+          </div>
+        </div>
+      )}
 
       {/* Terms of Use & Anti-Spam Modal */}
       <LegalTermsModal
