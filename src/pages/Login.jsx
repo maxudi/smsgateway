@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Navigate, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { Smartphone, Download, ArrowLeft, Lock, Sparkles } from 'lucide-react';
+import { ArrowLeft, Lock, Sparkles } from 'lucide-react';
 import { supabase, sendPasswordResetEmail, sendMagicLinkEmail, formatMagicLinkError } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import LegalTermsModal from '../components/LegalTermsModal.jsx';
+import AppDownloadModal from '../components/AppDownloadModal.jsx';
+import { APK_URL } from '../lib/appDownload.js';
 
 export default function Login({ initialMode }) {
   const { session } = useAuth();
@@ -36,6 +38,7 @@ export default function Login({ initialMode }) {
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
+  const [showAppModal, setShowAppModal] = useState(false);
   const [termsModalTab, setTermsModalTab] = useState('terms');
 
   const [error, setError] = useState('');
@@ -367,17 +370,17 @@ export default function Login({ initialMode }) {
           )}
         </form>
 
-        {/* Bloco de Download Direto do APK Android Oficial */}
+        {/* Bloco de Download via Google Play (Teste Interno) + link discreto APK */}
         <div className="card p-4 bg-surface/80 border border-white/10 hover:border-emerald-500/30 transition shadow-xl space-y-3">
           <div className="flex items-center gap-3 text-left">
-            <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/25 shadow-md">
-              <Smartphone size={20} />
+            <div className="h-10 w-10 rounded-xl bg-bg flex items-center justify-center shrink-0 border border-white/10 shadow-md">
+              <img src="/play.png" alt="Google Play" className="h-6 w-6 object-contain" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-xs font-semibold text-white tracking-wide flex items-center gap-1.5 flex-wrap">
                 <span>{t('auth.apkDownloadTitle')}</span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded font-mono bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold">
-                  APK
+                <span className="text-[10px] px-1.5 py-0.2 rounded font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">
+                  TESTE
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 leading-snug mt-0.5">
@@ -385,16 +388,25 @@ export default function Login({ initialMode }) {
               </p>
             </div>
           </div>
-          <a
-            href="https://api.smsmax.netminas.com/storage/v1/object/public/app/app-release.apk"
-            target="_blank"
-            rel="noopener noreferrer"
-            download="smsmax-gateway.apk"
+          <button
+            type="button"
+            onClick={() => setShowAppModal(true)}
             className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold bg-white/5 hover:bg-emerald-500/20 text-slate-200 hover:text-emerald-300 border border-white/10 hover:border-emerald-500/40 transition shadow-sm group"
           >
-            <Download size={14} className="group-hover:-translate-y-0.5 transition-transform text-emerald-400" />
+            <img src="/play.png" alt="" className="h-4 w-4 object-contain shrink-0 group-hover:scale-105 transition-transform" />
             <span>{t('auth.apkDownloadBtn')}</span>
-          </a>
+          </button>
+          <div className="text-center">
+            <a
+              href={APK_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              download="smsmax-gateway.apk"
+              className="text-[11px] text-slate-500 hover:text-emerald-400 underline transition"
+            >
+              {t('auth.apkDirectFallback')}
+            </a>
+          </div>
         </div>
       </div>
 
@@ -404,6 +416,11 @@ export default function Login({ initialMode }) {
         initialTab={termsModalTab}
         onClose={() => setShowTermsModal(false)}
         onAccept={() => setAcceptedTerms(true)}
+      />
+
+      <AppDownloadModal
+        isOpen={showAppModal}
+        onClose={() => setShowAppModal(false)}
       />
     </div>
   );

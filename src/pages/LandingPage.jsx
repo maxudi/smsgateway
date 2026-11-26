@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Smartphone, Cpu, ShieldCheck, Webhook, Layers, ArrowRight, Download,
+  Smartphone, Cpu, ShieldCheck, Webhook, Layers, ArrowRight,
   BookOpen, Terminal, Check, X, Sparkles, Info, Copy, Radio, Server,
   Users, CalendarClock, Lock, UserPlus, LogIn, Globe, RefreshCw, CheckCircle2,
   MessageSquare, Workflow, BellRing, Gauge
@@ -10,9 +10,10 @@ import { supabase, sendPasswordResetEmail, sendMagicLinkEmail, formatMagicLinkEr
 import { useAuth } from '../context/AuthContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import LegalTermsModal from '../components/LegalTermsModal.jsx';
+import AppDownloadModal from '../components/AppDownloadModal.jsx';
+import { APK_URL } from '../lib/appDownload.js';
 
 const ENDPOINT_URL = 'https://api.smsmax.netminas.com/functions/v1/send-sms';
-const APK_URL = 'https://api.smsmax.netminas.com/storage/v1/object/public/app/app-release.apk';
 
 const FALLBACK_PLANS = [
   {
@@ -88,7 +89,8 @@ const COPY = {
     pill4Desc: 'Automatic round-robin across SIM slots & devices',
     ctaPrimary: 'Start on the Free Plan',
     ctaDashboard: 'Go to Dashboard',
-    ctaApk: 'Download Android APK',
+    ctaApk: 'Get Android App (Google Play · Test)',
+    ctaApkDirect: 'or download .apk',
     ctaDocs: 'API & Developer Guide',
     trust1: 'Free forever tier (300 dispatches/mo)',
     trust2: 'Zero per-SMS platform fees (uses your SIM plan)',
@@ -161,14 +163,14 @@ const COPY = {
     howBadge: '5-Minute Deployment',
     howTitle: 'Step-by-Step: From your Android Phone to your Automation',
     howSubtitle: 'See exactly what happens on your Android smartphone and what you configure on the web dashboard.',
-    howApkBtn: 'Download Official Android App (.apk)',
+    howApkBtn: 'Get App on Google Play (Internal Test)',
     steps: [
       {
         step: '1',
         where: 'phone',
         whereLabel: 'On Android Phone',
-        title: 'Download APK & Generate Device ID',
-        desc: 'Install the official Max Netminas Gateway APK on an Android phone with an active SIM card. Open the app, grant SMS/Phone permissions, and copy the Device ID shown on screen.',
+        title: 'Install App & Generate Device ID',
+        desc: 'Install the official Max Netminas Gateway app via Google Play (Internal Testing — request tester access first) or direct .apk on an Android phone with an active SIM card, and copy the Device ID shown on screen.',
         hasApk: true,
       },
       {
@@ -241,7 +243,7 @@ const COPY = {
 
     footerTag: '· SMS Automation & IoT Gateway',
     footerDocs: 'API Documentation',
-    footerApk: 'Download Android APK',
+    footerApk: 'Android App (Google Play)',
     footerTerms: 'Terms of Use & Anti-Spam Policy',
     footerPrivacy: 'Privacy Policy (LGPD)',
     footerDeleteData: 'Delete Data / Account',
@@ -274,7 +276,8 @@ const COPY = {
     pill4Desc: 'Balanceamento automático entre chips e aparelhos',
     ctaPrimary: 'Começar no Plano Grátis',
     ctaDashboard: 'Ir para o Dashboard',
-    ctaApk: 'Baixar APK Android',
+    ctaApk: 'App na Google Play (Teste)',
+    ctaApkDirect: 'ou baixar .apk',
     ctaDocs: 'Guia & API Docs',
     trust1: 'Plano Grátis vitalício (300 envios/mês)',
     trust2: 'Zero custo por SMS na plataforma (usa seu chip)',
@@ -347,14 +350,14 @@ const COPY = {
     howBadge: 'Implantação em 5 Minutos',
     howTitle: 'Passo a Passo: Do Celular para a sua Automação',
     howSubtitle: 'Veja exatamente o que você faz no smartphone Android e o que você configura no painel web.',
-    howApkBtn: 'Baixar Aplicativo Oficial (.apk)',
+    howApkBtn: 'Baixar na Google Play (Teste Interno)',
     steps: [
       {
         step: '1',
         where: 'phone',
         whereLabel: 'No Celular',
-        title: 'Baixar APK e Gerar Device ID',
-        desc: 'Instale o APK oficial do Max Netminas Gateway no celular Android com chip ativo. Abra o app, conceda as permissões de SMS/Telefone e copie o código Device ID exibido na tela.',
+        title: 'Instalar App e Gerar Device ID',
+        desc: 'Instale o app oficial Max Netminas Gateway pela Google Play (Teste Interno — envie seu e-mail antes para liberar acesso) ou via .apk direto no Android com chip ativo e copie o código Device ID.',
         hasApk: true,
       },
       {
@@ -427,7 +430,7 @@ const COPY = {
 
     footerTag: '· Gateway de Automação SMS & IoT',
     footerDocs: 'Documentação da API',
-    footerApk: 'Baixar APK Android',
+    footerApk: 'App Android (Google Play)',
     footerTerms: 'Termos de Uso & Política Anti-Spam',
     footerPrivacy: 'Política de Privacidade (LGPD)',
     footerDeleteData: 'Excluir Dados / Conta',
@@ -459,6 +462,7 @@ export default function LandingPage() {
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
+  const [showAppModal, setShowAppModal] = useState(false);
   const [termsModalTab, setTermsModalTab] = useState('terms');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
@@ -864,15 +868,24 @@ export default function LandingPage() {
             <span className="flex items-center gap-1">
               <Lock size={12} className="text-accent" /> {c.encryptedBadge}
             </span>
-            <a
-              href={APK_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              download="smsmax-gateway.apk"
-              className="text-emerald-400 hover:underline font-medium flex items-center gap-1"
-            >
-              <Download size={12} /> {c.ctaApk}
-            </a>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAppModal(true)}
+                className="text-emerald-400 hover:underline font-medium flex items-center gap-1.5"
+              >
+                <img src="/play.png" alt="" className="h-3.5 w-3.5 object-contain shrink-0" /> {c.ctaApk}
+              </button>
+              <a
+                href={APK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                download="smsmax-gateway.apk"
+                className="text-slate-500 hover:text-emerald-400 underline"
+              >
+                (.apk)
+              </a>
+            </div>
           </div>
         </>
       )}
@@ -1024,15 +1037,13 @@ export default function LandingPage() {
                   </button>
                 )}
 
-                <a
-                  href={APK_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  download="smsmax-gateway.apk"
+                <button
+                  type="button"
+                  onClick={() => setShowAppModal(true)}
                   className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-4 py-3 text-sm font-semibold text-emerald-400 hover:bg-emerald-500/25 transition"
                 >
-                  <Download size={16} /> {c.ctaApk}
-                </a>
+                  <img src="/play.png" alt="" className="h-4 w-4 object-contain shrink-0" /> {c.ctaApk}
+                </button>
 
                 <Link to="/docs" className="btn-ghost px-4 py-3 text-sm border border-white/10">
                   <BookOpen size={16} className="text-accent" /> {c.ctaDocs}
@@ -1109,15 +1120,13 @@ export default function LandingPage() {
               </p>
             </div>
 
-            <a
-              href={APK_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              download="smsmax-gateway.apk"
+            <button
+              type="button"
+              onClick={() => setShowAppModal(true)}
               className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-5 py-3 text-xs font-bold text-emerald-400 hover:bg-emerald-500/25 transition self-start md:self-auto"
             >
-              <Download size={16} /> {c.howApkBtn}
-            </a>
+              <img src="/play.png" alt="" className="h-4 w-4 object-contain shrink-0" /> {c.howApkBtn}
+            </button>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -1147,15 +1156,26 @@ export default function LandingPage() {
                   </div>
 
                   {st.hasApk && (
-                    <a
-                      href={APK_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      download="smsmax-gateway.apk"
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/25 transition"
-                    >
-                      <Download size={13} /> {c.ctaApk} (.apk)
-                    </a>
+                    <div className="space-y-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowAppModal(true)}
+                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/25 transition"
+                      >
+                        <img src="/play.png" alt="" className="h-3.5 w-3.5 object-contain shrink-0" /> {c.ctaApk}
+                      </button>
+                      <div className="text-center">
+                        <a
+                          href={APK_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download="smsmax-gateway.apk"
+                          className="text-[11px] text-slate-500 hover:text-emerald-400 underline transition"
+                        >
+                          {c.ctaApkDirect}
+                        </a>
+                      </div>
+                    </div>
                   )}
                 </div>
               );
@@ -1363,8 +1383,11 @@ export default function LandingPage() {
 
           <div className="flex flex-wrap items-center gap-5">
             <Link to="/docs" className="hover:text-white transition">{c.footerDocs}</Link>
-            <a href={APK_URL} target="_blank" rel="noopener noreferrer" download="smsmax-gateway.apk" className="hover:text-emerald-400 transition">
-              {c.footerApk}
+            <button type="button" onClick={() => setShowAppModal(true)} className="inline-flex items-center gap-1.5 hover:text-emerald-400 transition">
+              <img src="/play.png" alt="" className="h-3.5 w-3.5 object-contain shrink-0" /> {c.footerApk}
+            </button>
+            <a href={APK_URL} target="_blank" rel="noopener noreferrer" download="smsmax-gateway.apk" className="text-slate-500 hover:text-emerald-400 underline transition">
+              .apk
             </a>
             <Link to="/termos" className="hover:text-white transition">{c.footerTerms}</Link>
             <Link to="/privacidade" className="hover:text-white transition">{c.footerPrivacy}</Link>
@@ -1391,6 +1414,12 @@ export default function LandingPage() {
           </div>
         </div>
       )}
+
+      {/* Google Play Internal Testing + APK Fallback Modal */}
+      <AppDownloadModal
+        isOpen={showAppModal}
+        onClose={() => setShowAppModal(false)}
+      />
 
       {/* Terms of Use & Anti-Spam Modal */}
       <LegalTermsModal

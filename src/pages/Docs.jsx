@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom';
 import {
   BookOpen, Terminal, Code2, Copy, Check, Smartphone,
   Layers, HelpCircle, ArrowRight, Shield, Zap,
-  CheckCircle2, RefreshCw, Cpu, ExternalLink, Globe, Download
+  CheckCircle2, RefreshCw, Cpu, ExternalLink, Globe
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
+import AppDownloadModal from '../components/AppDownloadModal.jsx';
+import { APK_URL } from '../lib/appDownload.js';
 
 const ENDPOINT_URL = 'https://api.smsmax.netminas.com/functions/v1/send-sms';
 
@@ -45,8 +47,8 @@ const i18n = {
         step: '1',
         where: 'phone',
         whereLabel: 'On Android Phone',
-        title: 'Download APK & Generate Device ID',
-        desc: 'Download and install the official SMSMax APK on your Android smartphone with an active SIM card. Open the app, grant SMS/Phone permissions, and copy your generated Device ID code.',
+        title: 'Install App & Generate Device ID',
+        desc: 'Install the official SMSMax app via Google Play (Internal Testing — request tester access first) or direct .apk on your Android smartphone with an active SIM card, and copy your generated Device ID code.',
       },
       {
         step: '2',
@@ -182,8 +184,8 @@ const i18n = {
         step: '1',
         where: 'phone',
         whereLabel: 'No Celular',
-        title: 'Baixar APK e Gerar Device ID',
-        desc: 'Baixe e instale o APK oficial do SMSMax Gateway no celular Android com chip ativo. Abra o app, conceda as permissões de SMS/Telefone e copie o código Device ID gerado.',
+        title: 'Instalar App e Gerar Device ID',
+        desc: 'Instale o aplicativo oficial SMSMax Gateway pela Google Play (Teste Interno — envie seu e-mail antes para liberar acesso) ou via .apk direto no Android com chip ativo e copie o Device ID gerado.',
       },
       {
         step: '2',
@@ -290,6 +292,7 @@ export default function Docs({ standalone = false }) {
   const { session } = useAuth();
   const { lang, setLang } = useLanguage();
   const [copiedKey, setCopiedKey] = useState(null);
+  const [showAppModal, setShowAppModal] = useState(false);
 
   const t = i18n[lang] || i18n.en;
 
@@ -510,16 +513,23 @@ export default function Docs({ standalone = false }) {
                     {st.desc}
                   </p>
                 {st.step === '1' && (
-                  <div className="pt-2">
+                  <div className="pt-2 flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowAppModal(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 transition shadow-sm"
+                    >
+                      <img src="/play.png" alt="" className="h-3.5 w-3.5 object-contain shrink-0" />
+                      <span>{lang === 'en' ? 'Google Play (Test)' : 'Google Play (Teste)'}</span>
+                    </button>
                     <a
-                      href="https://api.smsmax.netminas.com/storage/v1/object/public/app/app-release.apk"
+                      href={APK_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       download="smsmax-gateway.apk"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 transition shadow-sm"
+                      className="text-[11px] text-slate-500 hover:text-emerald-400 underline transition"
                     >
-                      <Download size={13} />
-                      <span>{lang === 'en' ? 'Download APK (.apk)' : 'Baixar APK (.apk)'}</span>
+                      {lang === 'en' ? 'or .apk' : 'ou .apk'}
                     </a>
                   </div>
                 )}
@@ -822,6 +832,11 @@ export default function Docs({ standalone = false }) {
           </Link>
         </div>
       </footer>
+
+      <AppDownloadModal
+        isOpen={showAppModal}
+        onClose={() => setShowAppModal(false)}
+      />
     </div>
   );
 }
