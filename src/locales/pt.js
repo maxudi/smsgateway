@@ -97,6 +97,11 @@ export const pt = {
     saveNewPassword: 'Salvar nova senha',
     passwordUpdatedSuccess: 'Senha redefinida com sucesso! Redirecionando para o painel...',
     goToDashboardNow: 'Ir para o painel agora',
+    loginMethodPassword: 'Senha',
+    loginMethodMagic: 'Magic Link',
+    magicLinkSubtitle: 'Enviaremos um link de acesso único para o seu e-mail, sem precisar de senha.',
+    sendMagicLink: 'Enviar link de acesso',
+    magicLinkSent: 'Link de acesso único enviado! Verifique sua caixa de entrada ou pasta de spam.',
   },
 
   dashboard: {

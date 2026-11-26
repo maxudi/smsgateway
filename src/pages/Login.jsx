@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Navigate, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { Smartphone, Download, ArrowLeft } from 'lucide-react';
-import { supabase, sendPasswordResetEmail } from '../lib/supabase';
+import { Smartphone, Download, ArrowLeft, Lock, Sparkles } from 'lucide-react';
+import { supabase, sendPasswordResetEmail, sendMagicLinkEmail, formatMagicLinkError } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import LegalTermsModal from '../components/LegalTermsModal.jsx';
@@ -19,6 +19,7 @@ export default function Login({ initialMode }) {
     if (location.pathname === '/register' || location.pathname === '/cadastro') return 'signup';
     return 'login';
   });
+  const [loginMethod, setLoginMethod] = useState('password'); // 'password' | 'magic'
 
   useEffect(() => {
     if (searchParams.get('recuperar') === '1') {
@@ -41,7 +42,16 @@ export default function Login({ initialMode }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
-  if (session) return <Navigate to="/" replace />;
+  useEffect(() => {
+    const hashRaw = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
+    const hashParams = new URLSearchParams(hashRaw);
+    const urlError = searchParams.get('error_description') || hashParams.get('error_description');
+    if (urlError) {
+      setError(urlError);
+    }
+  }, [searchParams]);
+
+  if (session) return <Navigate to="/dashboard" replace />;
 
   const switchMode = (newMode) => {
     setMode(newMode);
@@ -54,6 +64,12 @@ export default function Login({ initialMode }) {
     } else {
       navigate('/login');
     }
+  };
+
+  const switchLoginMethod = (method) => {
+    setLoginMethod(method);
+    setError('');
+    setNotice('');
   };
 
   const openTermsModal = (tab = 'terms') => {
@@ -74,6 +90,16 @@ export default function Login({ initialMode }) {
           setError(err.message);
         } else {
           setNotice(t('auth.resetEmailSent'));
+        }
+        return;
+      }
+
+      if (mode === 'login' && loginMethod === 'magic') {
+        const { error: err } = await sendMagicLinkEmail(form.email);
+        if (err) {
+          setError(formatMagicLinkError(err, lang));
+        } else {
+          setNotice(t('auth.magicLinkSent'));
         }
         return;
       }
@@ -123,7 +149,7 @@ export default function Login({ initialMode }) {
         }
 
         if (data.session) {
-          navigate('/', { replace: true });
+          navigate('/dashboard', { replace: true });
         } else if (data.user) {
           setNotice(t('auth.signupSuccessNotice'));
           switchMode('login');
@@ -183,11 +209,38 @@ export default function Login({ initialMode }) {
             </div>
           </div>
 
+          {mode === 'login' && (
+            <div className="grid grid-cols-2 rounded-xl bg-bg p-1 border border-white/5 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => switchLoginMethod('password')}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 transition ${
+                  loginMethod === 'password' ? 'bg-accent text-bg shadow' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Lock size={13} /> {t('auth.loginMethodPassword')}
+              </button>
+              <button
+                type="button"
+                onClick={() => switchLoginMethod('magic')}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 transition ${
+                  loginMethod === 'magic' ? 'bg-accent text-bg shadow' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Sparkles size={13} /> {t('auth.loginMethodMagic')}
+              </button>
+            </div>
+          )}
+
           {mode === 'forgot' && (
             <div className="text-center space-y-1">
               <h1 className="text-base font-semibold text-white">{t('auth.forgotTitle')}</h1>
               <p className="text-xs text-slate-400">{t('auth.forgotSubtitle')}</p>
             </div>
+          )}
+
+          {mode === 'login' && loginMethod === 'magic' && (
+            <p className="text-xs text-slate-400 text-center">{t('auth.magicLinkSubtitle')}</p>
           )}
 
           {mode === 'signup' && (
@@ -215,7 +268,7 @@ export default function Login({ initialMode }) {
             />
           </div>
 
-          {mode !== 'forgot' && (
+          {(mode === 'signup' || (mode === 'login' && loginMethod === 'password')) && (
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="label mb-0">{t('auth.passwordLabel')}</label>
@@ -287,6 +340,8 @@ export default function Login({ initialMode }) {
               ? t('auth.processing')
               : mode === 'forgot'
               ? t('auth.sendResetLink')
+              : mode === 'login' && loginMethod === 'magic'
+              ? t('auth.sendMagicLink')
               : mode === 'login'
               ? t('auth.loginButton')
               : t('auth.signupButton')}

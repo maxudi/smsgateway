@@ -6,7 +6,7 @@ import {
   Users, CalendarClock, Lock, UserPlus, LogIn, Globe, RefreshCw, CheckCircle2,
   MessageSquare, Workflow, BellRing, Gauge
 } from 'lucide-react';
-import { supabase, sendPasswordResetEmail } from '../lib/supabase';
+import { supabase, sendPasswordResetEmail, sendMagicLinkEmail, formatMagicLinkError } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import LegalTermsModal from '../components/LegalTermsModal.jsx';
@@ -120,6 +120,11 @@ const COPY = {
     submitForgot: 'Send recovery link',
     resetEmailSent: 'We sent a recovery link to your email.',
     backToLogin: 'Back to sign in',
+    loginMethodPassword: 'Password',
+    loginMethodMagic: 'Magic Link',
+    magicLinkSubtitle: 'We will send a one-time sign-in link to your email, no password needed.',
+    submitMagic: 'Send sign-in link',
+    magicLinkSent: 'One-time sign-in link sent! Please check your inbox or spam folder.',
     encryptedBadge: 'Encrypted environment',
 
     solBadge: 'Communication & Automation Engineering',
@@ -299,6 +304,11 @@ const COPY = {
     submitForgot: 'Enviar link de recuperação',
     resetEmailSent: 'Enviamos um link de recuperação para o seu e-mail.',
     backToLogin: 'Voltar para o login',
+    loginMethodPassword: 'Senha',
+    loginMethodMagic: 'Magic Link',
+    magicLinkSubtitle: 'Enviaremos um link de acesso único para o seu e-mail, sem precisar de senha.',
+    submitMagic: 'Enviar link de acesso',
+    magicLinkSent: 'Link de acesso único enviado! Verifique sua caixa de entrada ou pasta de spam.',
     encryptedBadge: 'Ambiente criptografado',
 
     solBadge: 'Engenharia de Comunicação & Automação',
@@ -438,7 +448,8 @@ export default function LandingPage() {
     Number(p.price_brl ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
   // Estado do formulário de Login / Cadastro rápido no Hero
-  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup' | 'forgot'
+  const [loginMethod, setLoginMethod] = useState('password'); // 'password' | 'magic'
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
@@ -479,6 +490,13 @@ export default function LandingPage() {
         const { error } = await sendPasswordResetEmail(form.email);
         if (error) setAuthError(error.message);
         else setAuthNotice(c.resetEmailSent);
+        return;
+      }
+
+      if (authMode === 'login' && loginMethod === 'magic') {
+        const { error } = await sendMagicLinkEmail(form.email);
+        if (error) setAuthError(formatMagicLinkError(error, lang));
+        else setAuthNotice(c.magicLinkSent);
         return;
       }
 
@@ -828,7 +846,33 @@ export default function LandingPage() {
                       </button>
                     </div>
 
+                    {authMode === 'login' && (
+                      <div className="mt-3 grid grid-cols-2 rounded-lg bg-bg/70 p-0.5 border border-white/5 text-[11px] font-medium">
+                        <button
+                          type="button"
+                          onClick={() => { setLoginMethod('password'); setAuthError(''); setAuthNotice(''); }}
+                          className={`rounded-md py-1 transition ${
+                            loginMethod === 'password' ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {c.loginMethodPassword}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setLoginMethod('magic'); setAuthError(''); setAuthNotice(''); }}
+                          className={`flex items-center justify-center gap-1 rounded-md py-1 transition ${
+                            loginMethod === 'magic' ? 'bg-accent/20 text-accent' : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          <Sparkles size={11} /> {c.loginMethodMagic}
+                        </button>
+                      </div>
+                    )}
+
                     <form onSubmit={handleAuthSubmit} className="mt-4 space-y-3.5">
+                      {authMode === 'login' && loginMethod === 'magic' && (
+                        <p className="text-xs text-slate-400">{c.magicLinkSubtitle}</p>
+                      )}
                       {authMode === 'signup' && (
                         <div>
                           <label className="label">{c.nameLabel}</label>
@@ -856,7 +900,7 @@ export default function LandingPage() {
 
                       {authMode === 'forgot' ? (
                         <p className="text-xs text-slate-400">{c.forgotSubtitle}</p>
-                      ) : (
+                      ) : authMode === 'login' && loginMethod === 'magic' ? null : (
                         <div>
                           <div className="flex items-center justify-between mb-1">
                             <label className="label mb-0">{c.passwordLabel}</label>
@@ -934,6 +978,8 @@ export default function LandingPage() {
                           ? c.submitBusy
                           : authMode === 'forgot'
                           ? c.submitForgot
+                          : authMode === 'login' && loginMethod === 'magic'
+                          ? c.submitMagic
                           : authMode === 'login'
                           ? c.submitLogin
                           : c.submitSignup}

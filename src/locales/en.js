@@ -97,6 +97,11 @@ export const en = {
     saveNewPassword: 'Save new password',
     passwordUpdatedSuccess: 'Password updated successfully! Redirecting to dashboard...',
     goToDashboardNow: 'Go to dashboard now',
+    loginMethodPassword: 'Password',
+    loginMethodMagic: 'Magic Link',
+    magicLinkSubtitle: 'We will send a one-time sign-in link to your email, no password needed.',
+    sendMagicLink: 'Send sign-in link',
+    magicLinkSent: 'One-time sign-in link sent! Please check your inbox or spam folder.',
   },
 
   dashboard: {
