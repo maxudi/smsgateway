@@ -5,6 +5,7 @@ import { useAuth } from './context/AuthContext.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import Navbar from './components/Navbar.jsx';
 import Login from './pages/Login.jsx';
+import ResetPassword from './pages/ResetPassword.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Devices from './pages/Devices.jsx';
 import Contacts from './pages/Contacts.jsx';
@@ -74,6 +75,8 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Login initialMode="signup" />} />
       <Route path="/cadastro" element={<Login initialMode="signup" />} />
+      <Route path="/redefinir-senha" element={<ResetPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/termos" element={<Terms />} />
       <Route path="/termos-de-uso" element={<Terms />} />
       <Route path="/terms" element={<Terms />} />

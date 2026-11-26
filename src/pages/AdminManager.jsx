@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import {
-  ShieldCheck, Users, CreditCard, Search, RefreshCw, Ban, CheckCircle2, Trash2, Save, AlertTriangle, Smartphone, MessageSquare, Webhook,
+  ShieldCheck, Users, CreditCard, Search, RefreshCw, Ban, CheckCircle2, Trash2, Save, AlertTriangle, Smartphone, MessageSquare, Webhook, KeyRound,
 } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { supabase, sendPasswordResetEmail } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const num = (n) => Number(n ?? 0).toLocaleString('pt-BR');
@@ -92,6 +92,21 @@ export default function AdminManager() {
           : `Usuário ${t.email} desbloqueado com sucesso.`,
       });
       loadAll();
+    }
+  };
+
+  const handleSendPasswordReset = async (t) => {
+    if (!t?.email) return;
+    if (!window.confirm(`Enviar um link de redefinição de senha para ${t.email}?`)) return;
+
+    setBusyId(t.tenant_id);
+    setNotice(null);
+    const { error } = await sendPasswordResetEmail(t.email);
+    setBusyId(null);
+    if (error) {
+      setNotice({ ok: false, text: `Erro ao enviar link de redefinição para ${t.email}: ${error.message}` });
+    } else {
+      setNotice({ ok: true, text: `Link de redefinição de senha enviado para ${t.email}.` });
     }
   };
 
@@ -350,29 +365,43 @@ export default function AdminManager() {
                       </td>
 
                       <td className="py-3 px-3 text-right">
-                        {!t.is_master && (
-                          <div className="inline-flex items-center gap-1.5">
+                        <div className="inline-flex items-center gap-1.5">
+                          {t.email && (
                             <button
                               type="button"
                               disabled={isBusy}
-                              onClick={() => handleToggleBlock(t)}
-                              className={`btn-ghost px-2.5 py-1.5 text-xs ${isBlocked ? 'text-success hover:bg-success/10' : 'text-yellow-400 hover:bg-yellow-400/10'}`}
-                              title={isBlocked ? 'Desbloquear usuário' : 'Bloquear usuário (pausa envios e API)'}
+                              onClick={() => handleSendPasswordReset(t)}
+                              className="btn-ghost px-2.5 py-1.5 text-xs text-accent hover:bg-accent/10"
+                              title="Enviar link de redefinição de senha por e-mail"
                             >
-                              {isBlocked ? <CheckCircle2 size={14} /> : <Ban size={14} />}
-                              {isBlocked ? 'Desbloquear' : 'Bloquear'}
+                              <KeyRound size={14} />
+                              Redefinir senha
                             </button>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleDeleteTenant(t)}
-                              className="btn-ghost px-2.5 py-1.5 text-xs text-danger hover:bg-danger/10"
-                              title="Excluir usuário e todos os seus dados"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        )}
+                          )}
+                          {!t.is_master && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleToggleBlock(t)}
+                                className={`btn-ghost px-2.5 py-1.5 text-xs ${isBlocked ? 'text-success hover:bg-success/10' : 'text-yellow-400 hover:bg-yellow-400/10'}`}
+                                title={isBlocked ? 'Desbloquear usuário' : 'Bloquear usuário (pausa envios e API)'}
+                              >
+                                {isBlocked ? <CheckCircle2 size={14} /> : <Ban size={14} />}
+                                {isBlocked ? 'Desbloquear' : 'Bloquear'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleDeleteTenant(t)}
+                                className="btn-ghost px-2.5 py-1.5 text-xs text-danger hover:bg-danger/10"
+                                title="Excluir usuário e todos os seus dados"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

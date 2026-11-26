@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { MessageSquare, Smartphone, Download } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { Navigate, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Smartphone, Download, ArrowLeft } from 'lucide-react';
+import { supabase, sendPasswordResetEmail } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import LegalTermsModal from '../components/LegalTermsModal.jsx';
@@ -11,22 +11,26 @@ export default function Login({ initialMode }) {
   const { lang, setLang, t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
 
   const [mode, setMode] = useState(() => {
+    if (searchParams.get('recuperar') === '1') return 'forgot';
     if (initialMode) return initialMode;
     if (location.pathname === '/register' || location.pathname === '/cadastro') return 'signup';
     return 'login';
   });
 
   useEffect(() => {
-    if (initialMode) {
+    if (searchParams.get('recuperar') === '1') {
+      setMode('forgot');
+    } else if (initialMode) {
       setMode(initialMode);
     } else if (location.pathname === '/register' || location.pathname === '/cadastro') {
       setMode('signup');
     } else if (location.pathname === '/login') {
-      setMode('login');
+      setMode((prev) => (prev === 'forgot' ? 'forgot' : 'login'));
     }
-  }, [location.pathname, initialMode]);
+  }, [location.pathname, initialMode, searchParams]);
 
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -45,6 +49,8 @@ export default function Login({ initialMode }) {
     setNotice('');
     if (newMode === 'signup') {
       navigate('/register');
+    } else if (newMode === 'forgot') {
+      navigate('/login?recuperar=1');
     } else {
       navigate('/login');
     }
@@ -57,15 +63,25 @@ export default function Login({ initialMode }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    setBusy(true); 
-    setError(''); 
+    setBusy(true);
+    setError('');
     setNotice('');
 
     try {
+      if (mode === 'forgot') {
+        const { error: err } = await sendPasswordResetEmail(form.email);
+        if (err) {
+          setError(err.message);
+        } else {
+          setNotice(t('auth.resetEmailSent'));
+        }
+        return;
+      }
+
       if (mode === 'login') {
-        const { error: err } = await supabase.auth.signInWithPassword({ 
-          email: form.email, 
-          password: form.password 
+        const { error: err } = await supabase.auth.signInWithPassword({
+          email: form.email,
+          password: form.password,
         });
         if (err) setError(err.message);
         return;
@@ -82,12 +98,12 @@ export default function Login({ initialMode }) {
       const { data, error: err } = await supabase.auth.signUp({
         email: form.email,
         password: form.password,
-        options: { 
-          data: { 
+        options: {
+          data: {
             name: form.name,
             accepted_terms: true,
             accepted_terms_at: termsAcceptedAt,
-          } 
+          },
         },
       });
 
@@ -167,14 +183,21 @@ export default function Login({ initialMode }) {
             </div>
           </div>
 
+          {mode === 'forgot' && (
+            <div className="text-center space-y-1">
+              <h1 className="text-base font-semibold text-white">{t('auth.forgotTitle')}</h1>
+              <p className="text-xs text-slate-400">{t('auth.forgotSubtitle')}</p>
+            </div>
+          )}
+
           {mode === 'signup' && (
             <div>
               <label className="label">{t('auth.nameLabel')}</label>
-              <input 
-                className="input" 
-                required 
-                value={form.name} 
-                onChange={(e) => setForm({ ...form, name: e.target.value })} 
+              <input
+                className="input"
+                required
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder={t('auth.namePlaceholder')}
               />
             </div>
@@ -182,28 +205,41 @@ export default function Login({ initialMode }) {
 
           <div>
             <label className="label">{t('auth.emailLabel')}</label>
-            <input 
-              type="email" 
-              className="input" 
-              required 
-              value={form.email} 
-              onChange={(e) => setForm({ ...form, email: e.target.value })} 
+            <input
+              type="email"
+              className="input"
+              required
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
               placeholder={t('auth.emailPlaceholder')}
             />
           </div>
 
-          <div>
-            <label className="label">{t('auth.passwordLabel')}</label>
-            <input 
-              type="password" 
-              minLength={6} 
-              className="input" 
-              required 
-              value={form.password} 
-              onChange={(e) => setForm({ ...form, password: e.target.value })} 
-              placeholder={t('auth.passwordPlaceholder')}
-            />
-          </div>
+          {mode !== 'forgot' && (
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="label mb-0">{t('auth.passwordLabel')}</label>
+                {mode === 'login' && (
+                  <button
+                    type="button"
+                    onClick={() => switchMode('forgot')}
+                    className="text-xs text-accent hover:underline transition"
+                  >
+                    {t('auth.forgotPassword')}
+                  </button>
+                )}
+              </div>
+              <input
+                type="password"
+                minLength={6}
+                className="input"
+                required
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                placeholder={t('auth.passwordPlaceholder')}
+              />
+            </div>
+          )}
 
           {/* Checkbox de Conformidade LGPD e Termos de Serviço */}
           {mode === 'signup' && (
@@ -242,21 +278,38 @@ export default function Login({ initialMode }) {
           {error && <p className="text-sm text-danger bg-danger/10 p-3 rounded-lg border border-danger/20">{error}</p>}
           {notice && <p className="text-sm text-success bg-emerald-500/10 p-3 rounded-lg border border-emerald-500/20">{notice}</p>}
 
-          <button 
-            type="submit" 
-            className="btn-primary w-full shadow-lg shadow-accent/10 transition" 
+          <button
+            type="submit"
+            className="btn-primary w-full shadow-lg shadow-accent/10 transition"
             disabled={busy || (mode === 'signup' && !acceptedTerms)}
           >
-            {busy ? t('auth.processing') : mode === 'login' ? t('auth.loginButton') : t('auth.signupButton')}
+            {busy
+              ? t('auth.processing')
+              : mode === 'forgot'
+              ? t('auth.sendResetLink')
+              : mode === 'login'
+              ? t('auth.loginButton')
+              : t('auth.signupButton')}
           </button>
 
-          <button 
-            type="button" 
-            className="text-xs text-slate-400 w-full hover:text-accent transition pt-1"
-            onClick={() => switchMode(mode === 'login' ? 'signup' : 'login')}
-          >
-            {mode === 'login' ? t('auth.noAccount') : t('auth.hasAccount')}
-          </button>
+          {mode === 'forgot' ? (
+            <button
+              type="button"
+              className="text-xs text-slate-400 w-full hover:text-accent transition pt-1 inline-flex items-center justify-center gap-1"
+              onClick={() => switchMode('login')}
+            >
+              <ArrowLeft size={13} />
+              {t('auth.backToLogin')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="text-xs text-slate-400 w-full hover:text-accent transition pt-1"
+              onClick={() => switchMode(mode === 'login' ? 'signup' : 'login')}
+            >
+              {mode === 'login' ? t('auth.noAccount') : t('auth.hasAccount')}
+            </button>
+          )}
         </form>
 
         {/* Bloco de Download Direto do APK Android Oficial */}

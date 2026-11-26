@@ -6,7 +6,7 @@ import {
   Users, CalendarClock, Lock, UserPlus, LogIn, Globe, RefreshCw, CheckCircle2,
   MessageSquare, Workflow, BellRing, Gauge
 } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { supabase, sendPasswordResetEmail } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import LegalTermsModal from '../components/LegalTermsModal.jsx';
@@ -115,6 +115,11 @@ const COPY = {
     submitBusy: 'Processing...',
     submitLogin: 'Sign In to Dashboard',
     submitSignup: 'Create Free Account (300 SMS/mo)',
+    forgotPassword: 'Forgot password?',
+    forgotSubtitle: 'Enter your email to receive a password reset link.',
+    submitForgot: 'Send recovery link',
+    resetEmailSent: 'We sent a recovery link to your email.',
+    backToLogin: 'Back to sign in',
     encryptedBadge: 'Encrypted environment',
 
     solBadge: 'Communication & Automation Engineering',
@@ -289,6 +294,11 @@ const COPY = {
     submitBusy: 'Processando...',
     submitLogin: 'Acessar Painel',
     submitSignup: 'Criar Conta Gratuita (300 SMS/mês)',
+    forgotPassword: 'Esqueci minha senha',
+    forgotSubtitle: 'Informe seu e-mail para receber o link de redefinição.',
+    submitForgot: 'Enviar link de recuperação',
+    resetEmailSent: 'Enviamos um link de recuperação para o seu e-mail.',
+    backToLogin: 'Voltar para o login',
     encryptedBadge: 'Ambiente criptografado',
 
     solBadge: 'Engenharia de Comunicação & Automação',
@@ -465,6 +475,13 @@ export default function LandingPage() {
     setAuthNotice('');
 
     try {
+      if (authMode === 'forgot') {
+        const { error } = await sendPasswordResetEmail(form.email);
+        if (error) setAuthError(error.message);
+        else setAuthNotice(c.resetEmailSent);
+        return;
+      }
+
       if (authMode === 'login') {
         const { error } = await supabase.auth.signInWithPassword({
           email: form.email,
@@ -837,18 +854,33 @@ export default function LandingPage() {
                         />
                       </div>
 
-                      <div>
-                        <label className="label">{c.passwordLabel}</label>
-                        <input
-                          type="password"
-                          minLength={6}
-                          className="input"
-                          required
-                          placeholder={c.passwordPlaceholder}
-                          value={form.password}
-                          onChange={(e) => setForm({ ...form, password: e.target.value })}
-                        />
-                      </div>
+                      {authMode === 'forgot' ? (
+                        <p className="text-xs text-slate-400">{c.forgotSubtitle}</p>
+                      ) : (
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="label mb-0">{c.passwordLabel}</label>
+                            {authMode === 'login' && (
+                              <button
+                                type="button"
+                                onClick={() => { setAuthMode('forgot'); setAuthError(''); setAuthNotice(''); }}
+                                className="text-xs text-accent hover:underline"
+                              >
+                                {c.forgotPassword}
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            type="password"
+                            minLength={6}
+                            className="input"
+                            required
+                            placeholder={c.passwordPlaceholder}
+                            value={form.password}
+                            onChange={(e) => setForm({ ...form, password: e.target.value })}
+                          />
+                        </div>
+                      )}
 
                       {authMode === 'signup' && (
                         <div className="rounded-lg border border-white/10 bg-bg/60 p-3 text-xs text-slate-300">
@@ -900,10 +932,22 @@ export default function LandingPage() {
                       >
                         {authBusy
                           ? c.submitBusy
+                          : authMode === 'forgot'
+                          ? c.submitForgot
                           : authMode === 'login'
                           ? c.submitLogin
                           : c.submitSignup}
                       </button>
+
+                      {authMode === 'forgot' && (
+                        <button
+                          type="button"
+                          onClick={() => { setAuthMode('login'); setAuthError(''); setAuthNotice(''); }}
+                          className="w-full text-center text-xs text-slate-400 hover:text-accent transition"
+                        >
+                          {c.backToLogin}
+                        </button>
+                      )}
                     </form>
 
                     <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3 text-[11px] text-slate-400">

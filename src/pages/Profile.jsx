@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { X, Smartphone, MessageSquare, Users, Info, Mail, UserCircle, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { X, Smartphone, MessageSquare, Users, Info, Mail, UserCircle, CheckCircle2, ShieldCheck, KeyRound } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext.jsx';
+import ChangePasswordForm from '../components/ChangePasswordForm.jsx';
 
 const num = (n) => Number(n ?? 0).toLocaleString('pt-BR');
 
@@ -109,6 +110,25 @@ export default function Profile() {
           <UsageCard icon={MessageSquare} label="SMS no mês" used={usage.sms} max={tenant.max_monthly_sms} unlimited={isMaster} />
           <UsageCard icon={Users} label="Contatos" used={usage.contacts} max={tenant.max_contacts} unlimited={isMaster} />
         </div>
+      </section>
+
+      <section className="card max-w-lg space-y-4">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/15 text-accent">
+            <KeyRound size={18} />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold text-white">Alterar Senha</h2>
+            <p className="text-xs text-slate-400">Defina uma nova senha de acesso para a sua conta.</p>
+          </div>
+        </div>
+
+        <ChangePasswordForm
+          labels={{
+            submitLabel: 'Alterar senha',
+            successMessage: 'Senha alterada com sucesso!',
+          }}
+        />
       </section>
 
       {isMaster && (

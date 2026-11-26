@@ -25,6 +25,7 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [tenant, setTenant] = useState(null);
   const [plan, setPlan] = useState(null);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const loadProfile = useCallback(async (userId, email) => {
@@ -66,7 +67,12 @@ export function AuthProvider({ children }) {
       if (data.session) await loadProfile(data.session.user.id, data.session.user.email);
       setLoading(false);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_evt, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((evt, s) => {
+      if (evt === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+      } else if (evt === 'SIGNED_OUT' || evt === 'USER_UPDATED') {
+        setIsPasswordRecovery(false);
+      }
       setSession(s);
       if (s) loadProfile(s.user.id, s.user.email);
       else { setProfile(null); setTenant(null); setPlan(null); }
@@ -81,6 +87,8 @@ export function AuthProvider({ children }) {
     tenant,
     plan,
     isMaster: !!tenant?.is_master,
+    isPasswordRecovery,
+    clearPasswordRecovery: () => setIsPasswordRecovery(false),
     loading,
     refreshProfile: () => session && loadProfile(session.user.id, session.user.email),
     signOut: () => supabase.auth.signOut(),

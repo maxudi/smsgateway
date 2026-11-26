@@ -9,3 +9,10 @@ if (!anonKey) {
 
 // Cliente único compartilhado por toda a aplicação
 export const supabase = createClient(url, anonKey ?? '');
+
+/** Envia o e-mail de recuperação de senha apontando para a rota pública de redefinição. */
+export function sendPasswordResetEmail(email) {
+  return supabase.auth.resetPasswordForEmail(String(email ?? '').trim(), {
+    redirectTo: `${window.location.origin}/redefinir-senha`,
+  });
+}
