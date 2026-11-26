@@ -1,14 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShieldCheck, FileText, Scale, ArrowLeft,
-  AlertTriangle, Ban, CheckCircle2, MessageSquare
+  AlertTriangle, Ban
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext.jsx';
 
-export default function Terms() {
-  const [activeTab, setActiveTab] = useState('terms');
+export default function Terms({ initialTab = 'terms' }) {
+  const [activeTab, setActiveTab] = useState(initialTab);
   const { lang, setLang, t } = useLanguage();
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   return (
     <div className="min-h-screen bg-bg text-slate-200">

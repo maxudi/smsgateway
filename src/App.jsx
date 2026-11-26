@@ -108,9 +108,13 @@ export default function App() {
       <Route path="/cadastro" element={<Login initialMode="signup" />} />
       <Route path="/redefinir-senha" element={<ResetPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="/termos" element={<Terms />} />
-      <Route path="/termos-de-uso" element={<Terms />} />
-      <Route path="/terms" element={<Terms />} />
+      <Route path="/termos" element={<Terms initialTab="terms" />} />
+      <Route path="/termos-de-uso" element={<Terms initialTab="terms" />} />
+      <Route path="/terms" element={<Terms initialTab="terms" />} />
+      <Route path="/privacidade" element={<Terms initialTab="privacy" />} />
+      <Route path="/politica-de-privacidade" element={<Terms initialTab="privacy" />} />
+      <Route path="/privacy" element={<Terms initialTab="privacy" />} />
+      <Route path="/privacy-policy" element={<Terms initialTab="privacy" />} />
       
       {/* Quando deslogado, a raiz "/" exibe a One-Page (LandingPage) e "/docs" exibe a documentação pública */}
       {!loading && !session && <Route path="/" element={<LandingPage />} />}
