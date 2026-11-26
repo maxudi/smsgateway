@@ -18,6 +18,7 @@ import Profile from './pages/Profile.jsx';
 import ApiTokens from './pages/ApiTokens.jsx';
 import Docs from './pages/Docs.jsx';
 import Terms from './pages/Terms.jsx';
+import DeleteAccount from './pages/DeleteAccount.jsx';
 import AdminManager from './pages/AdminManager.jsx';
 import LandingPage from './pages/LandingPage.jsx';
 import ShortLinkRedirect from './pages/ShortLinkRedirect.jsx';
@@ -115,6 +116,11 @@ export default function App() {
       <Route path="/politica-de-privacidade" element={<Terms initialTab="privacy" />} />
       <Route path="/privacy" element={<Terms initialTab="privacy" />} />
       <Route path="/privacy-policy" element={<Terms initialTab="privacy" />} />
+      <Route path="/excluir-dados" element={<DeleteAccount />} />
+      <Route path="/exclusao-de-dados" element={<DeleteAccount />} />
+      <Route path="/excluir-conta" element={<DeleteAccount />} />
+      <Route path="/delete-account" element={<DeleteAccount />} />
+      <Route path="/data-deletion" element={<DeleteAccount />} />
       
       {/* Quando deslogado, a raiz "/" exibe a One-Page (LandingPage) e "/docs" exibe a documentação pública */}
       {!loading && !session && <Route path="/" element={<LandingPage />} />}

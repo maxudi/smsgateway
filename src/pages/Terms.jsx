@@ -208,6 +208,9 @@ export default function Terms({ initialTab = 'terms' }) {
                   <span className="text-accent">4.</span> {t('terms.p4Title')}
                 </h2>
                 <p>{t('terms.p4Text')}</p>
+                <Link to="/excluir-dados" className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline">
+                  {t('terms.deleteDataCta')}
+                </Link>
               </section>
 
               <section className="space-y-2.5">
@@ -229,7 +232,11 @@ export default function Terms({ initialTab = 'terms' }) {
             <ArrowLeft size={14} />
             <span>{t('terms.returnToRegister')}</span>
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <Link to="/excluir-dados" className="hover:text-white transition">
+              {t('terms.deleteDataCta')}
+            </Link>
+            <span>•</span>
             <Link to="/docs" className="hover:text-white transition">
               {t('terms.viewApiDocs')}
             </Link>

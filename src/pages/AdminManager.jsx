@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import {
-  ShieldCheck, Users, CreditCard, Search, RefreshCw, Ban, CheckCircle2, Trash2, Save, AlertTriangle, Smartphone, MessageSquare, Webhook, KeyRound,
+  ShieldCheck, Users, CreditCard, Search, RefreshCw, Ban, CheckCircle2, Trash2, Save, AlertTriangle, Smartphone, MessageSquare, Webhook, KeyRound, UserX, Check, XCircle,
 } from 'lucide-react';
 import { supabase, sendPasswordResetEmail } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -14,9 +14,10 @@ const PLAN_LABELS = { FREE: 'Gratuito (FREE)', STARTER: 'Starter', PRO: 'Profiss
 
 export default function AdminManager() {
   const { isMaster, loading: authLoading } = useAuth();
-  const [tab, setTab] = useState('users'); // 'users' | 'plans'
+  const [tab, setTab] = useState('users'); // 'users' | 'plans' | 'deletions'
   const [tenants, setTenants] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [deletionRequests, setDeletionRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -27,9 +28,10 @@ export default function AdminManager() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     setNotice(null);
-    const [rpcRes, plansRes] = await Promise.all([
+    const [rpcRes, plansRes, delRes] = await Promise.all([
       supabase.rpc('admin_list_tenants'),
       supabase.from('subscription_plans').select('*').order('price_brl', { ascending: true }),
+      supabase.rpc('admin_list_data_deletion_requests'),
     ]);
 
     if (rpcRes.error) {
@@ -43,6 +45,12 @@ export default function AdminManager() {
 
     if (plansRes.data) {
       setPlans(plansRes.data);
+    }
+
+    if (delRes.data) {
+      setDeletionRequests(Array.isArray(delRes.data) ? delRes.data : []);
+    } else if (delRes.error) {
+      setDeletionRequests([]);
     }
     setLoading(false);
   }, []);
@@ -128,6 +136,36 @@ export default function AdminManager() {
     }
   };
 
+  const handleResolveDeletion = async (req, action) => {
+    if (action === 'APPROVE_AND_DELETE') {
+      if (!window.confirm(`Excluir permanentemente a conta de ${req.email} e concluir esta solicitação LGPD?`)) return;
+    } else if (action === 'REJECT') {
+      if (!window.confirm(`Marcar a solicitação de ${req.email} como rejeitada?`)) return;
+    }
+
+    setBusyId(req.id);
+    setNotice(null);
+    const { error } = await supabase.rpc('admin_resolve_data_deletion_request', {
+      p_request_id: req.id,
+      p_action: action,
+      p_admin_notes: null,
+    });
+    setBusyId(null);
+
+    if (error) {
+      setNotice({ ok: false, text: `Erro ao processar solicitação LGPD: ${error.message}` });
+    } else {
+      const msg =
+        action === 'APPROVE_AND_DELETE'
+          ? `Conta ${req.email} excluída e solicitação concluída.`
+          : action === 'MARK_COMPLETED'
+          ? `Solicitação de ${req.email} marcada como concluída.`
+          : `Solicitação de ${req.email} rejeitada.`;
+      setNotice({ ok: true, text: msg });
+      loadAll();
+    }
+  };
+
   const handlePlanFieldChange = (planId, field, value) => {
     setPlans((prev) => prev.map((p) => (p.id === planId ? { ...p, [field]: value } : p)));
   };
@@ -175,6 +213,11 @@ export default function AdminManager() {
     return { total, paid, blockedOrPastDue, totalSmsMonth };
   }, [tenants]);
 
+  const pendingDeletionsCount = useMemo(
+    () => deletionRequests.filter((r) => r.status === 'PENDING').length,
+    [deletionRequests]
+  );
+
   if (authLoading) return <p className="text-slate-400">Carregando...</p>;
   if (!isMaster) return <Navigate to="/" replace />;
 
@@ -193,7 +236,7 @@ export default function AdminManager() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setTab('users')}
@@ -207,6 +250,18 @@ export default function AdminManager() {
             className={tab === 'plans' ? 'btn-primary' : 'btn-ghost'}
           >
             <CreditCard size={16} /> Configurar Planos
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('deletions')}
+            className={tab === 'deletions' ? 'btn-primary' : 'btn-ghost'}
+          >
+            <UserX size={16} /> Exclusões LGPD
+            {pendingDeletionsCount > 0 && (
+              <span className="ml-1 rounded-full bg-danger px-1.5 py-0.5 text-[10px] font-bold text-white">
+                {pendingDeletionsCount}
+              </span>
+            )}
           </button>
           <button type="button" onClick={loadAll} className="btn-ghost" title="Atualizar lista">
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
@@ -540,7 +595,109 @@ export default function AdminManager() {
           </div>
         </section>
       )}
+
+      {tab === 'deletions' && (
+        <section className="card space-y-4">
+          <div className="text-xs text-slate-400">
+            Solicitações enviadas pela página pública <code className="text-accent">/excluir-dados</code> ou pelo perfil dos usuários (LGPD Art. 18).
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-white/10 text-xs uppercase text-slate-400">
+                  <th className="py-3 px-3">Solicitante</th>
+                  <th className="py-3 px-3">Tipo & Motivo</th>
+                  <th className="py-3 px-3">Conta Encontrada</th>
+                  <th className="py-3 px-3">Status</th>
+                  <th className="py-3 px-3 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {deletionRequests.map((req) => {
+                  const isBusy = busyId === req.id;
+                  const isPending = req.status === 'PENDING';
+                  return (
+                    <tr key={req.id} className="hover:bg-white/[0.02]">
+                      <td className="py-3 px-3">
+                        <div className="font-medium text-white">{req.email}</div>
+                        <div className="text-[11px] text-slate-500 font-mono">
+                          Protocolo: {String(req.id).slice(0, 8)} · {new Date(req.created_at).toLocaleString('pt-BR')}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-xs text-slate-300 max-w-xs">
+                        <div className="font-semibold text-white">
+                          {req.request_type === 'FULL_ACCOUNT' ? 'Exclusão total da conta' : 'Exclusão parcial de dados'}
+                        </div>
+                        {req.reason && <div className="text-slate-400 mt-0.5 line-clamp-2">{req.reason}</div>}
+                      </td>
+                      <td className="py-3 px-3 text-xs">
+                        {req.matched_tenant_id ? (
+                          <div className="space-y-0.5">
+                            <div className="text-white">{req.matched_tenant_name || 'Conta ativa'}</div>
+                            <span className="badge bg-accent/15 text-accent text-[10px]">
+                              {req.matched_tenant_plano || 'FREE'}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-slate-500">Nenhuma conta ativa encontrada</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3">
+                        {req.status === 'PENDING' && <span className="badge bg-yellow-400/15 text-yellow-400">Pendente</span>}
+                        {req.status === 'COMPLETED' && <span className="badge bg-success/15 text-success">Concluída</span>}
+                        {req.status === 'REJECTED' && <span className="badge bg-danger/15 text-danger">Rejeitada</span>}
+                      </td>
+                      <td className="py-3 px-3 text-right">
+                        {isPending && (
+                          <div className="inline-flex items-center gap-1.5">
+                            {req.matched_tenant_id && !req.matched_is_master && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleResolveDeletion(req, 'APPROVE_AND_DELETE')}
+                                className="btn-ghost px-2.5 py-1.5 text-xs text-danger hover:bg-danger/10"
+                                title="Excluir conta e todos os dados do usuário"
+                              >
+                                <Trash2 size={14} /> Excluir conta
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleResolveDeletion(req, 'MARK_COMPLETED')}
+                              className="btn-ghost px-2.5 py-1.5 text-xs text-success hover:bg-success/10"
+                              title="Marcar solicitação como concluída"
+                            >
+                              <Check size={14} /> Concluir
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleResolveDeletion(req, 'REJECT')}
+                              className="btn-ghost px-2.5 py-1.5 text-xs text-slate-400 hover:bg-white/10"
+                              title="Rejeitar solicitação"
+                            >
+                              <XCircle size={14} />
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {!loading && !deletionRequests.length && (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-slate-400">
+                      Nenhuma solicitação de exclusão registrada. Certifique-se de ter executado a migration <code>20261126_add_data_deletion_requests.sql</code> no Supabase.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
-

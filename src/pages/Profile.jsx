@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { X, Smartphone, MessageSquare, Users, Info, Mail, UserCircle, CheckCircle2, ShieldCheck, KeyRound } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  X, Smartphone, MessageSquare, Users, Info, Mail, UserCircle, CheckCircle2, ShieldCheck, KeyRound, Trash2, AlertTriangle,
+} from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext.jsx';
 import ChangePasswordForm from '../components/ChangePasswordForm.jsx';
@@ -27,14 +29,18 @@ function UsageCard({ icon: Icon, label, used, max, unlimited }) {
 }
 
 export default function Profile() {
-  const { profile, tenant: ctxTenant, isMaster, refreshProfile } = useAuth();
+  const { profile, tenant: ctxTenant, isMaster, refreshProfile, signOut } = useAuth();
   const tenant = ctxTenant ?? TENANT_FALLBACK;
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [authUser, setAuthUser] = useState(null);
   const [usage, setUsage] = useState({ devices: 0, contacts: 0, sms: 0 });
   const [payNotice, setPayNotice] = useState(null); // { ok, text }
   const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   // Retorno do Stripe: mostra o aviso, limpa o parâmetro e recarrega os limites (o webhook pode demorar alguns segundos)
   useEffect(() => {
@@ -74,6 +80,30 @@ export default function Profile() {
     })();
   }, [reloadKey]);
 
+  const handleDeleteOwnAccount = async (e) => {
+    e.preventDefault();
+    if (isMaster) return;
+    if (deleteConfirmText.trim().toUpperCase() !== 'EXCLUIR') {
+      setDeleteError('Digite EXCLUIR para confirmar a exclusão permanente da conta.');
+      return;
+    }
+    setDeleteBusy(true);
+    setDeleteError('');
+    try {
+      const { error } = await supabase.rpc('delete_my_account');
+      if (error) {
+        setDeleteError(error.message);
+        setDeleteBusy(false);
+        return;
+      }
+      await signOut();
+      navigate('/inicio', { replace: true });
+    } catch (err) {
+      setDeleteError(err?.message ?? 'Não foi possível excluir a conta.');
+      setDeleteBusy(false);
+    }
+  };
+
   if (loading) return <p className="text-slate-400">Carregando...</p>;
 
   const memberSince = authUser?.created_at ? new Date(authUser.created_at).toLocaleDateString('pt-BR') : '—';
@@ -112,24 +142,86 @@ export default function Profile() {
         </div>
       </section>
 
-      <section className="card max-w-lg space-y-4">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/15 text-accent">
-            <KeyRound size={18} />
+      <div className="grid gap-6 lg:grid-cols-2 items-start">
+        <section className="card space-y-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/15 text-accent">
+              <KeyRound size={18} />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-white">Alterar Senha</h2>
+              <p className="text-xs text-slate-400">Defina uma nova senha de acesso para a sua conta.</p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-lg font-semibold text-white">Alterar Senha</h2>
-            <p className="text-xs text-slate-400">Defina uma nova senha de acesso para a sua conta.</p>
-          </div>
-        </div>
 
-        <ChangePasswordForm
-          labels={{
-            submitLabel: 'Alterar senha',
-            successMessage: 'Senha alterada com sucesso!',
-          }}
-        />
-      </section>
+          <ChangePasswordForm
+            labels={{
+              submitLabel: 'Alterar senha',
+              successMessage: 'Senha alterada com sucesso!',
+            }}
+          />
+        </section>
+
+        <section className="card space-y-4 border border-danger/25">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-danger/15 text-danger">
+              <Trash2 size={18} />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-white">Exclusão de Dados e Conta (LGPD)</h2>
+              <p className="text-xs text-slate-400">
+                Solicite exclusão parcial do histórico ou remova sua conta permanentemente.
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-white/10 bg-bg/60 p-3 text-xs text-slate-300 leading-relaxed space-y-2">
+            <p>
+              Quer excluir apenas seu histórico de SMS/contatos ou registrar uma solicitação formal?
+            </p>
+            <Link to="/excluir-dados" className="inline-flex items-center gap-1.5 text-accent hover:underline font-medium">
+              Abrir formulário de solicitação de exclusão
+            </Link>
+          </div>
+
+          {isMaster ? (
+            <p className="text-xs text-slate-400">
+              Contas <strong>Admin Master</strong> não podem ser autoexcluídas por segurança.
+            </p>
+          ) : (
+            <form onSubmit={handleDeleteOwnAccount} className="space-y-3 pt-1">
+              <p className="text-xs text-slate-400 leading-relaxed">
+                A exclusão imediata apaga permanentemente aparelhos, contatos, campanhas, histórico de SMS, webhooks, tokens de API e seu acesso. Esta ação é irreversível.
+              </p>
+              <div>
+                <label className="label">Digite <span className="text-danger font-bold">EXCLUIR</span> para confirmar</label>
+                <input
+                  className="input border-danger/30 focus:border-danger"
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder="EXCLUIR"
+                />
+              </div>
+
+              {deleteError && (
+                <div className="flex items-center gap-2 rounded-lg border border-danger/30 bg-danger/10 p-2.5 text-xs text-danger">
+                  <AlertTriangle size={14} className="shrink-0" />
+                  <span>{deleteError}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={deleteBusy || deleteConfirmText.trim().toUpperCase() !== 'EXCLUIR'}
+                className="btn-danger"
+              >
+                <Trash2 size={15} />
+                {deleteBusy ? 'Excluindo conta...' : 'Excluir minha conta permanentemente'}
+              </button>
+            </form>
+          )}
+        </section>
+      </div>
 
       {isMaster && (
         <section className="card flex items-start gap-4 border-yellow-400/40 bg-yellow-400/5">

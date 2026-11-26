@@ -244,6 +244,7 @@ const COPY = {
     footerApk: 'Download Android APK',
     footerTerms: 'Terms of Use & Anti-Spam Policy',
     footerPrivacy: 'Privacy Policy (LGPD)',
+    footerDeleteData: 'Delete Data / Account',
     footerLogin: 'Sign In',
   },
 
@@ -429,6 +430,7 @@ const COPY = {
     footerApk: 'Baixar APK Android',
     footerTerms: 'Termos de Uso & Política Anti-Spam',
     footerPrivacy: 'Política de Privacidade (LGPD)',
+    footerDeleteData: 'Excluir Dados / Conta',
     footerLogin: 'Entrar no Sistema',
   },
 };
@@ -1366,6 +1368,7 @@ export default function LandingPage() {
             </a>
             <Link to="/termos" className="hover:text-white transition">{c.footerTerms}</Link>
             <Link to="/privacidade" className="hover:text-white transition">{c.footerPrivacy}</Link>
+            <Link to="/excluir-dados" className="hover:text-white transition">{c.footerDeleteData}</Link>
             {!session && (
               <button type="button" onClick={() => openAuthModal('login')} className="text-accent hover:underline font-semibold">
                 {c.footerLogin}
